@@ -1,0 +1,130 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>My Upload Page</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f8;
+            margin: 0;
+            padding: 30px;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: auto;
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+        }
+
+        h1 {
+            margin-top: 0;
+            font-size: 24px;
+        }
+
+        textarea, input[type="file"] {
+            width: 100%;
+            padding: 10px;
+            margin-top: 8px;
+            margin-bottom: 15px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-size: 15px;
+        }
+
+        button {
+            background: #2563eb;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+            button:hover {
+                background: #1e40af;
+            }
+
+        .post {
+            margin-top: 20px;
+            padding: 15px;
+            border: 1px solid #e5e7eb;
+            border-radius: 10px;
+            background: #fafafa;
+        }
+
+            .post p {
+                margin: 0 0 10px 0;
+                white-space: pre-wrap;
+            }
+
+            .post img {
+                max-width: 100%;
+                border-radius: 8px;
+            }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Share Text & Image</h1>
+
+        <label>Your text:</label>
+        <textarea id="textInput" rows="3" placeholder="Write something..."></textarea>
+
+        <label>Choose an image:</label>
+        <input type="file" id="imageInput" accept="image/*">
+
+        <button onclick="addPost()">Add Post</button>
+
+        <div id="gallery"></div>
+    </div>
+
+    <script>
+        function addPost() {
+        const text = document.getElementById("textInput").value.trim();
+        const imageInput = document.getElementById("imageInput");
+        const gallery = document.getElementById("gallery");
+
+        if (!text && !imageInput.files.length) {
+        alert("Please write text or choose an image.");
+        return;
+        }
+
+        const post = document.createElement("div");
+        post.className = "post";
+
+        if (text) {
+        const p = document.createElement("p");
+        p.textContent = text;
+        post.appendChild(p);
+        }
+
+        if (imageInput.files.length > 0) {
+        const file = imageInput.files[0];
+        const reader = new FileReader();
+
+        reader.onload = function(e) {
+        const img = document.createElement("img");
+        img.src = e.target.result;
+        post.appendChild(img);
+        gallery.prepend(post);
+        };
+
+        reader.readAsDataURL(file);
+        } else {
+        gallery.prepend(post);
+        }
+
+        document.getElementById("textInput").value = "";
+        imageInput.value = "";
+        }
+    </script>
+
+</body>
+</html>
