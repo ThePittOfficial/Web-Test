@@ -75,21 +75,38 @@
             }
 
         .admin-link {
-            display: block;
-            margin-top: 30px;
-            font-size: 13px;
-            color: #6b7280;
+            display: inline-block;
+            margin-top: 25px;
+            font-size: 14px;
+            color: #2563eb;
             cursor: pointer;
             text-decoration: underline;
         }
+
+        #status {
+            margin-top: 15px;
+            font-size: 14px;
+            color: #b91c1c;
+        }
     </style>
+    <script>
+        // این تابع از همان اول آماده است
+        function toggleLogin() {
+        var panel = document.getElementById("loginPanel");
+        if (panel.style.display === "none" || panel.style.display === "") {
+        panel.style.display = "block";
+        } else {
+        panel.style.display = "none";
+        }
+        }
+    </script>
 </head>
 <body>
 
     <div class="container">
         <h1>My Page</h1>
 
-        <!-- پنل آپلود: فقط برای خودت بعد از لاگین -->
+        <!-- پنل آپلود: فقط بعد از لاگین -->
         <div id="adminPanel" style="display:none;">
             <label>Your text:</label>
             <textarea id="textInput" rows="3" placeholder="Write something..."></textarea>
@@ -101,10 +118,10 @@
             <button onclick="logout()" style="background:#6b7280;">Logout</button>
         </div>
 
-        <!-- گالری پست‌ها برای همه -->
+        <!-- گالری پست‌ها -->
         <div id="gallery"></div>
 
-        <!-- فرم ورود مدیر -->
+        <!-- فرم ورود -->
         <div id="loginPanel" style="display:none; margin-top:20px;">
             <label>Admin Email:</label>
             <input type="text" id="emailInput" placeholder="your email">
@@ -114,6 +131,7 @@
         </div>
 
         <span id="adminToggle" class="admin-link" onclick="toggleLogin()">Admin</span>
+        <div id="status"></div>
     </div>
 
     <!-- Firebase SDK -->
@@ -122,7 +140,6 @@
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 
     <script>
-        // اطلاعات Firebase خودت
         const firebaseConfig = {
         apiKey: "AIzaSyAScZ9cU4BYxYdmNn_D8aqU-ht_mlGerig",
         authDomain: "web-test-66031.firebaseapp.com",
@@ -131,39 +148,76 @@
         messagingSenderId: "757480923011",
         appId: "1:757480923011:web:fbd8820d2132883c11a0b6"
         };
-
-        firebase.initializeApp(firebaseConfig);
-        const db = firebase.firestore();
-        const auth = firebase.auth();
-
         const CLOUD_NAME = "uasweo95";
         const UPLOAD_PRESET = "my_pitt";
 
-        function toggleLogin() {
-        const panel = document.getElementById("loginPanel");
-        panel.style.display = panel.style.display === "none" ? "block" : "none";
+        let db, auth;
+
+        function setStatus(msg) {
+        document.getElementById("status").textContent = msg || "";
         }
+
+        if (typeof firebase === "undefined") {
+        setStatus("Firebase scripts did not load. Turn on VPN and refresh the page.");
+        } else {
+        firebase.initializeApp(firebaseConfig);
+        db = firebase.firestore();
+        auth = firebase.auth();
+
         auth.onAuthStateChanged(user => {
         if (user) {
         document.getElementById("adminPanel").style.display = "block";
         document.getElementById("loginPanel").style.display = "none";
         document.getElementById("adminToggle").style.display = "none";
+        setStatus("");
         } else {
         document.getElementById("adminPanel").style.display = "none";
-        document.getElementById("adminToggle").style.display = "inline";
+        document.getElementById("adminToggle").style.display = "inline-block";
         }
         });
 
+        db.collection("posts").orderBy("createdAt", "desc").onSnapshot(snapshot => {
+        const gallery = document.getElementById("gallery");
+        gallery.innerHTML = "";
+
+        snapshot.forEach(doc => {
+        const post = doc.data();
+        const div = document.createElement("div");
+        div.className = "post";
+
+        if (post.text) {
+        const p = document.createElement("p");
+        p.textContent = post.text;
+        div.appendChild(p);
+        }
+
+        if (post.imageUrl) {
+        const img = document.createElement("img");
+        img.src = post.imageUrl;
+        div.appendChild(img);
+        }
+
+        gallery.appendChild(div);
+        });
+        }, error => {
+        setStatus("Firestore error: " + error.message + " (Make sure Firestore database is created and rules are published)");
+        });
+        }
+
         function login() {
+        if (!auth) {
+        setStatus("Firebase is not ready yet. Turn on VPN and refresh.");
+        return;
+        }
         const email = document.getElementById("emailInput").value.trim();
         const password = document.getElementById("passwordInput").value;
 
         auth.signInWithEmailAndPassword(email, password)
-        .catch(err => alert("Login failed: " + err.message));
+        .catch(err => setStatus("Login failed: " + err.message));
         }
 
         function logout() {
-        auth.signOut();
+        if (auth) auth.signOut();
         }
 
         async function uploadImage(file) {
@@ -208,43 +262,16 @@
         text: text,
         imageUrl: imageUrl,
         createdAt: firebase.firestore.FieldValue.serverTimestamp()
-        });
-
-        document.getElementById("textInput").value = "";
+        });document.getElementById("textInput").value = "";
         imageInput.value = "";
+        setStatus("");
         } catch (error) {
-        console.error(error);
-        alert("Error: " + error.message);
+        setStatus("Error: " + error.message);
         } finally {
         btn.disabled = false;
         btn.textContent = "Add Post";
         }
         }
-
-        db.collection("posts").orderBy("createdAt", "desc").onSnapshot(snapshot => {
-        const gallery = document.getElementById("gallery");
-        gallery.innerHTML = "";
-
-        snapshot.forEach(doc => {
-        const post = doc.data();
-        const div = document.createElement("div");
-        div.className = "post";
-
-        if (post.text) {
-        const p = document.createElement("p");
-        p.textContent = post.text;
-        div.appendChild(p);
-        }
-
-        if (post.imageUrl) {
-        const img = document.createElement("img");
-        img.src = post.imageUrl;
-        div.appendChild(img);
-        }
-
-        gallery.appendChild(div);
-        });
-        });
     </script>
 
 </body>
