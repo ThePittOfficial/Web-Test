@@ -25,7 +25,7 @@
             font-size: 24px;
         }
 
-        textarea, input[type="file"] {
+        textarea, input[type="text"], input[type="password"], input[type="file"] {
             width: 100%;
             padding: 10px;
             margin-top: 8px;
@@ -44,6 +44,7 @@
             border-radius: 8px;
             font-size: 16px;
             cursor: pointer;
+            margin-right: 8px;
         }
 
             button:hover {
@@ -72,52 +73,97 @@
                 max-width: 100%;
                 border-radius: 8px;
             }
+
+        .admin-link {
+            display: block;
+            margin-top: 30px;
+            font-size: 13px;
+            color: #6b7280;
+            cursor: pointer;
+            text-decoration: underline;
+        }
     </style>
 </head>
 <body>
 
     <div class="container">
-        <h1>Share Text & Image</h1>
+        <h1>My Page</h1>
 
-        <label>Your text:</label>
-        <textarea id="textInput" rows="3" placeholder="Write something..."></textarea>
+        <!-- پنل آپلود: فقط برای خودت بعد از لاگین -->
+        <div id="adminPanel" style="display:none;">
+            <label>Your text:</label>
+            <textarea id="textInput" rows="3" placeholder="Write something..."></textarea>
 
-        <label>Choose an image:</label>
-        <input type="file" id="imageInput" accept="image/*">
+            <label>Choose an image:</label>
+            <input type="file" id="imageInput" accept="image/*">
 
-        <button id="submitBtn" onclick="addPost()">Add Post</button>
+            <button id="submitBtn" onclick="addPost()">Add Post</button>
+            <button onclick="logout()" style="background:#6b7280;">Logout</button>
+        </div>
 
+        <!-- گالری پست‌ها برای همه -->
         <div id="gallery"></div>
+
+        <!-- فرم ورود مدیر -->
+        <div id="loginPanel" style="display:none; margin-top:20px;">
+            <label>Admin Email:</label>
+            <input type="text" id="emailInput" placeholder="your email">
+            <label>Password:</label>
+            <input type="password" id="passwordInput" placeholder="password">
+            <button onclick="login()">Login</button>
+        </div>
+
+        <span id="adminToggle" class="admin-link" onclick="toggleLogin()">Admin</span>
     </div>
 
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
     <script>
+        // اطلاعات Firebase خودت
+        const firebaseConfig = {
+        apiKey: "AIzaSyAScZ9cU4BYxYdmNn_D8aqU-ht_mlGerig",
+        authDomain: "web-test-66031.firebaseapp.com",
+        projectId: "web-test-66031",
+        storageBucket: "web-test-66031.firebasestorage.app",
+        messagingSenderId: "757480923011",
+        appId: "1:757480923011:web:fbd8820d2132883c11a0b6"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        const auth = firebase.auth();
+
         const CLOUD_NAME = "uasweo95";
         const UPLOAD_PRESET = "my_pitt";
 
-        let posts = JSON.parse(localStorage.getItem("my_posts") || "[]");
-
-        function renderPosts() {
-        const gallery = document.getElementById("gallery");
-        gallery.innerHTML = "";
-
-        posts.forEach(post => {
-        const div = document.createElement("div");
-        div.className = "post";
-
-        if (post.text) {
-        const p = document.createElement("p");
-        p.textContent = post.text;
-        div.appendChild(p);
+        function toggleLogin() {
+        const panel = document.getElementById("loginPanel");
+        panel.style.display = panel.style.display === "none" ? "block" : "none";
         }
-
-        if (post.imageUrl) {
-        const img = document.createElement("img");
-        img.src = post.imageUrl;
-        div.appendChild(img);
+        auth.onAuthStateChanged(user => {
+        if (user) {
+        document.getElementById("adminPanel").style.display = "block";
+        document.getElementById("loginPanel").style.display = "none";
+        document.getElementById("adminToggle").style.display = "none";
+        } else {
+        document.getElementById("adminPanel").style.display = "none";
+        document.getElementById("adminToggle").style.display = "inline";
         }
-
-        gallery.appendChild(div);
         });
+
+        function login() {
+        const email = document.getElementById("emailInput").value.trim();
+        const password = document.getElementById("passwordInput").value;
+
+        auth.signInWithEmailAndPassword(email, password)
+        .catch(err => alert("Login failed: " + err.message));
+        }
+
+        function logout() {
+        auth.signOut();
         }
 
         async function uploadImage(file) {
@@ -127,10 +173,7 @@
 
         const response = await fetch(
         https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload,
-        {
-        method: "POST",
-        body: formData
-        }
+        { method: "POST", body: formData }
         );
 
         if (!response.ok) {
@@ -161,23 +204,47 @@
         imageUrl = await uploadImage(imageInput.files[0]);
         }
 
-        posts.unshift({ text: text, imageUrl: imageUrl });
-        localStorage.setItem("my_posts", JSON.stringify(posts));
-
-        renderPosts();
+        await db.collection("posts").add({
+        text: text,
+        imageUrl: imageUrl,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
 
         document.getElementById("textInput").value = "";
         imageInput.value = "";
         } catch (error) {
         console.error(error);
-        alert("Error uploading image. Make sure your Cloudinary preset is set to Unsigned.");
+        alert("Error: " + error.message);
         } finally {
         btn.disabled = false;
         btn.textContent = "Add Post";
         }
         }
 
-        renderPosts();
+        db.collection("posts").orderBy("createdAt", "desc").onSnapshot(snapshot => {
+        const gallery = document.getElementById("gallery");
+        gallery.innerHTML = "";
+
+        snapshot.forEach(doc => {
+        const post = doc.data();
+        const div = document.createElement("div");
+        div.className = "post";
+
+        if (post.text) {
+        const p = document.createElement("p");
+        p.textContent = post.text;
+        div.appendChild(p);
+        }
+
+        if (post.imageUrl) {
+        const img = document.createElement("img");
+        img.src = post.imageUrl;
+        div.appendChild(img);
+        }
+
+        gallery.appendChild(div);
+        });
+        });
     </script>
 
 </body>
