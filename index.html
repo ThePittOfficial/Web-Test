@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
@@ -50,6 +50,11 @@
                 background: #1e40af;
             }
 
+            button:disabled {
+                background: #93c5fd;
+                cursor: not-allowed;
+            }
+
         .post {
             margin-top: 20px;
             padding: 15px;
@@ -80,50 +85,99 @@
         <label>Choose an image:</label>
         <input type="file" id="imageInput" accept="image/*">
 
-        <button onclick="addPost()">Add Post</button>
+        <button id="submitBtn" onclick="addPost()">Add Post</button>
 
         <div id="gallery"></div>
     </div>
 
     <script>
-        function addPost() {
+        const CLOUD_NAME = "uasweo95";
+        const UPLOAD_PRESET = "my_pitt";
+
+        let posts = JSON.parse(localStorage.getItem("my_posts") || "[]");
+
+        function renderPosts() {
+        const gallery = document.getElementById("gallery");
+        gallery.innerHTML = "";
+
+        posts.forEach(post => {
+        const div = document.createElement("div");
+        div.className = "post";
+
+        if (post.text) {
+        const p = document.createElement("p");
+        p.textContent = post.text;
+        div.appendChild(p);
+        }
+
+        if (post.imageUrl) {
+        const img = document.createElement("img");
+        img.src = post.imageUrl;
+        div.appendChild(img);
+        }
+
+        gallery.appendChild(div);
+        });
+        }
+
+        async function uploadImage(file) {
+        const formData = new FormData();
+        formData.append("file", file);
+        formData.append("upload_preset", UPLOAD_PRESET);
+
+        const response = await fetch(
+        https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload,
+        {
+        method: "POST",
+        body: formData
+        }
+        );
+
+        if (!response.ok) {
+        const errText = await response.text();
+        throw new Error("Upload failed: " + errText);
+        }
+
+        const data = await response.json();
+        return data.secure_url;
+        }
+
+        async function addPost() {
         const text = document.getElementById("textInput").value.trim();
         const imageInput = document.getElementById("imageInput");
-        const gallery = document.getElementById("gallery");
+        const btn = document.getElementById("submitBtn");
 
         if (!text && !imageInput.files.length) {
         alert("Please write text or choose an image.");
         return;
         }
 
-        const post = document.createElement("div");
-        post.className = "post";
+        try {
+        btn.disabled = true;
+        btn.textContent = "Uploading...";
 
-        if (text) {
-        const p = document.createElement("p");
-        p.textContent = text;
-        post.appendChild(p);
-        }
-
+        let imageUrl = "";
         if (imageInput.files.length > 0) {
-        const file = imageInput.files[0];
-        const reader = new FileReader();
-
-        reader.onload = function(e) {
-        const img = document.createElement("img");
-        img.src = e.target.result;
-        post.appendChild(img);
-        gallery.prepend(post);
-        };
-
-        reader.readAsDataURL(file);
-        } else {
-        gallery.prepend(post);
+        imageUrl = await uploadImage(imageInput.files[0]);
         }
+
+        posts.unshift({ text: text, imageUrl: imageUrl });
+        localStorage.setItem("my_posts", JSON.stringify(posts));
+
+        renderPosts();
 
         document.getElementById("textInput").value = "";
         imageInput.value = "";
+        } catch (error) {
+        console.error(error);
+        alert("Error uploading image. Make sure your Cloudinary preset is set to Unsigned.");
+        } finally {
+        btn.disabled = false;
+        btn.textContent = "Add Post";
         }
+        }
+
+        renderPosts();
     </script>
 
 </body>
